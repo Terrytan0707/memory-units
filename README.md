@@ -4,6 +4,20 @@
 
 **换一个对话，AI 还能从上次确认的地方继续。** Memory Units 把你的 Markdown 笔记变成 AI 可以按任务检索、核对和更新的长期记忆。
 
+## 让 AI 帮你安装
+
+把这段话复制给能操作本机文件和终端的 AI。无需手动下载或解压。
+
+```text
+请帮我安装最新版记忆元 Skill，从这里下载正式版
+https://github.com/Terrytan0707/memory-units/releases/latest
+按包内说明自动识别技能目录、安装依赖，用临时配置和示例笔记验证。
+保留已有配置和改动，不动真实笔记、不上传资料、不添加定时任务。
+安装后告诉我版本、位置和用法，再问我要接入哪个笔记目录和首页。
+```
+
+## 接着做上次的项目
+
 假设你在做 Atlas 项目，文件夹里有一份当前说明和几版旧方案。可以这样问。
 
 > 用 $memory-units 接着做 Atlas。告诉我最新进度、哪些东西不能改、下一步要验什么。
@@ -25,23 +39,7 @@
 - 支持 Skill 或能读写文件、执行命令的 AI 助手。命令行也可独立使用。
 - Python 3.11+ 和 PyYAML。可以使用已有 Markdown 文件夹，或从空文件夹开始。Obsidian、数据库和云账号都不是必需项。
 
-## 安装与接入
-
-### 让 AI 帮你安装
-
-把下面这段发给能操作本机文件和终端的 AI 助手。它会先用示例笔记验证安装。
-
-```text
-请帮我安装 Memory Units（记忆元）。先识别当前助手的技能目录，从
-https://github.com/Terrytan0707/memory-units/releases/latest 下载正式版 memory-units-v*.zip。
-检查压缩包、SKILL.md 和 references/setup.md，保留已有配置和本地改动。用 Python 3.11+
-和独立虚拟环境安装 requirements.txt 中的依赖，把完整的 memory-units 文件夹放进技能目录。
-用临时配置接入 assets/example，入口为 atlas.md，运行 check 和 context Atlas。
-验证后告诉我版本、安装位置、如何加载和测试结果，再问我笔记目录和首页。
-不要改动真实笔记、上传资料或添加定时任务。
-```
-
-### 手动安装
+## 手动安装
 
 1. 下载上方发布页中的 `memory-units-v0.3.0.zip`。将整个 `memory-units` 文件夹解压到宿主技能目录，例如 `~/.codex/skills/memory-units`。也可复制仓库中的 [skills/memory-units](skills/memory-units)。
 2. 在新对话里告诉助手笔记位置和入口。换成你的实际路径。

@@ -4,6 +4,22 @@
 
 **Start a new chat without explaining the project all over again.** Memory Units lets an AI agent find, check, and update the Markdown notes you keep between sessions.
 
+## Ask an AI agent to install it
+
+Paste this into an assistant that can use your local files and terminal. It handles the download and installation for you.
+
+```text
+Please install the latest stable Memory Units skill for me from
+https://github.com/Terrytan0707/memory-units/releases/latest
+Follow the included setup guide to find the skills directory, install
+dependencies and test the sample notes with a temporary profile.
+Preserve existing settings and edits. Leave real notes untouched,
+keep data local and skip scheduled tasks. Report the version, location
+and how to use it. Then ask which notes folder and entry page to connect.
+```
+
+## Pick up a project
+
 Suppose your Atlas folder contains the current plan and several older proposals. Try asking your agent this question.
 
 > Use $memory-units to pick up Atlas. What is ready, what must stay untouched, and what should I test next?
@@ -25,25 +41,7 @@ With the [sample note](skills/memory-units/assets/example/atlas.md), the agent c
 - An agent that supports skills or can work with files and run commands. You can also use the CLI directly.
 - Python 3.11+ and PyYAML. Use an existing Markdown folder or start with an empty one. The core runs without Obsidian, a database, or a cloud account.
 
-## Install and connect
-
-### Ask an AI agent to install it
-
-Paste this into an assistant with local file and terminal access. It will test the installation on sample notes first.
-
-```text
-Please install Memory Units. Identify this assistant's skills directory and download the
-stable memory-units-v*.zip from https://github.com/Terrytan0707/memory-units/releases/latest.
-Inspect the archive, SKILL.md and references/setup.md. Preserve existing settings and local
-edits. Use Python 3.11+ and a dedicated virtual environment to install the dependencies in
-requirements.txt. Place the entire memory-units folder in the skills directory.
-Use a temporary profile for assets/example with atlas.md as the entry. Run check and
-context Atlas. Report the version, install path, how to load the skill and the test results.
-Then ask for my notes folder and entry page. Leave real notes untouched, keep data local
-and do not schedule background tasks.
-```
-
-### Install manually
+## Install manually
 
 1. Download `memory-units-v0.3.0.zip` from the release above. Extract the entire `memory-units` folder into your agent’s skills directory, such as `~/.codex/skills/memory-units`. You can also copy [skills/memory-units](skills/memory-units) from the repository.
 2. In a new chat, give the agent the path to your notes and the entry page. Replace the example names with yours.

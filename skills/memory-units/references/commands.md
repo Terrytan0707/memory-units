@@ -14,6 +14,20 @@ python scripts/memory.py new-id
 
 `--config / --output` 是子命令之前的全局参数。UTF-8 JSON 输出；`--output` 写完整结果，只打印简短数量与路径，适合让程序准备 Jev 输入而不把所有候选灌入主模型。当前任务日期由宿主上下文给出；未指定 as-of 时程序用执行设备日历并返回实际日期。
 
+## 精简上下文与按需复核
+
+```sh
+python scripts/memory.py --config profile.json context "Atlas" --limit 3 --budget 1200
+python scripts/memory.py --config profile.json review --path "atlas.md"
+python scripts/memory.py --config profile.json search "Atlas" --include-history
+```
+
+`context` 默认最多 3 页、每页 4 条完整原文，标题与摘录合计最多 1200 个字符，不含 JSON 和路径。优先取结论、约束与未完成事项，跳过代码围栏、勾选完成项和可识别的历史小节。过长的行可能被跳过，结果为空不等于没有资料。根据 `more`、`not_shown` 和正文行号按需展开。摘录不能替代完整前提。
+
+搜索默认排除历史及候选状态、过期和待复核事实、来源记录、原始资料、待归资料和归档目录。目录匹配完整名称，也识别 `20_原始资料` 等数字前缀及 `raw`、`inbox`、`archive`。在本机 profile 增加 `"exclude_dirs": ["草稿"]` 可补充目录名。筛选是检索策略，不是访问控制。需要追溯用 `search --include-history` 或精确读取。
+
+`context` 与 `recall.py` 默认跳过按需页和标记为导航的页面。查询正好等于项目名并有对应 `project:项目名` 时优先限定该项目。要补查跨项目和全局约束请用 `search`。被要求复核的匹配项另列在 `review_required`。完整复核用 `review`，见[维护](maintenance.md)。
+
 ## 候选较多时
 
 使用随附 recall.py 直接在程序内准备候选、调用 Jev 并保存排序，避免主 AI 先读完大列表再筛：
@@ -22,7 +36,9 @@ python scripts/memory.py new-id
 python scripts/recall.py "如何在新设备接入记忆元和Hook" --task "当前要在另一设备接入已有知识库，缺少接入步骤" --config <profile> --as-of <任务日期> --output <工作区/recall.json>
 ```
 
-该命令只读知识，模型来自 --model 或 profile.jev_model；凭据沿现有安全环境。每项候选独立 Noul，输入含用途摘要、范围、状态、关系与原文指纹；完整结果在文件，只打印状态、数量和 suggested_first_read。可先读该提示对应原文，按任务缺口再补读；提示只是排序第一项，不能当作完整答案，也不应把整个结果文件直接载入主模型。所有有效概率与未判候选都保留，默认不设自动排除门槛；AI 根据任务缺口先读最有用的原文，验证条件后决定是否继续，不能把排名当事实。找全任务要处理全部候选及未判项，不把排序首项当全部答案。服务硬限制需要分批时按当前模型限制拆独立候选，不能把整批失败当空结果。
+该命令只读知识，模型来自 --model 或 profile.jev_model；凭据沿现有安全环境。每项候选独立 Noul，输入含摘要、路径、范围、状态与原文指纹；完整结果在文件，只打印状态、数量和 suggested_first_read。可先读该提示对应原文，按任务缺口再补读；提示只是排序第一项，不能当作完整答案，也不应把整个结果文件直接载入主模型。所有有效概率与未判候选都保留，默认不设自动排除门槛；AI 根据任务缺口先读最有用的原文，验证条件后决定是否继续，不能把排名当事实。找全任务先本地 search，处理全部候选及未判项，不把排序首项当全部答案。服务硬限制需要分批时按当前模型限制拆独立候选，不能把整批失败当空结果。
+
+`--dry-run` 只生成请求，不使用模型。请先检查请求是否允许外发。`recall.py --include-history` 会把追溯资料、按需页和导航也纳入可外发范围，默认不要开启。
 
 ## 查找和读取
 
@@ -60,7 +76,7 @@ python scripts/memory.py --config <profile> apply <plan.json>
 python scripts/memory.py --config <profile> apply <plan.json> --apply
 ```
 
-第一条预检，第二条才修改。所有页先校验路径、稳定身份、元信息和引用。只支持知识文件夹内非隐藏 `.md`，拒绝越界、绝对路径、符号链接逃逸、重复 ID 和模糊引用；同一页的修改先合为一项。新记忆元 `role=memory`；纯链接导航 `navigation`；现有路由、项目/原始资料按用途保留，`id` 与实际元信息一致，可为 null。不要通过 role 规避知识正文规则。
+第一条预检，第二条才修改。现行记忆元及项目页会检查同范围重复正文、重复长段、显式新增变更日志和日期式尾部追加。判定为重复时，先回到提示的页面更新唯一正文。确有必要的历史原件按实际类型和归档位置保存。语义相似和动态事实仍需核实。所有页先校验路径、稳定身份、元信息和引用。只支持知识文件夹内非隐藏 `.md`，拒绝越界、绝对路径、符号链接逃逸、重复 ID 和模糊引用；同一页的修改先合为一项。新记忆元 `role=memory`；纯链接导航 `navigation`；现有路由、项目/原始资料按用途保留，`id` 与实际元信息一致，可为 null。不要通过 role 规避知识正文规则。
 
 程序按页核对前提、原子替换、实际读回，逐页保存进展并刷新索引。结果包括 `no_change / saved / partial / conflict / deferred`，附各页状态、实际证据和当前读回；多文件不是整体事务。局部成功后只补未完成页。索引写失败与正文保存成功分开返回，修复私有目录后 refresh。
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "记忆元"
-  short_description: "按任务组合 Markdown 记忆元，用 Jev 筛选、收入与维护知识"
+  short_description: "按项目提取当前结论和待办，核对过期事实，防止重复写入"
   default_prompt: "使用 $memory-units 处理当前任务的记忆读取、收入或维护。"

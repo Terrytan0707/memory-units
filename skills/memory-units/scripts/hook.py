@@ -131,6 +131,14 @@ def run_event(profile, event):
     if name == 'Stop':
         reason = pending_reason(profile, state) if state else None
         if not reason:
+            # Report issues for the current turn only. Never interrupt an unrelated task.
+            notices = set()
+            if state and state.get('disposition') == 'operations':
+                for opid in state.get('operations', []):
+                    receipt = load_json(Path(profile['local_state']) / 'operations' / (opid + '.json'))
+                    notices.update(f['reason'] for f in receipt.get('review', []))
+            if notices:
+                return {'continue': True, 'systemMessage': '记忆复核 / Review: ' + ', '.join(sorted(notices))}
             return {'continue': True}
         state['attempts'] = state.get('attempts', 0) + 1
         save_json(turn_file(profile, state['token']), state)

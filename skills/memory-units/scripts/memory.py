@@ -16,10 +16,14 @@ import re
 import sys
 import uuid
 
-VERSION = '0.2.0'
-INDEX_VERSION = 2
+from collections import Counter
+from unit_policy import (HISTORY, LOG, body_key, cold_reason, content_lines, day,
+                         excerpts, guard_update, live, review_reason)
+
+VERSION = '0.3.0'
+INDEX_VERSION = 3
 HISTORICAL = {'历史', '失效', '已替代', 'retired', 'superseded', 'historical'}
-NOT_CURRENT = HISTORICAL | {'候选', '待核', 'candidate', 'pending-review'}
+NOT_CURRENT = HISTORICAL | {'候选', '待核', 'candidate', 'pending-review', 'archived', 'archive', '归档', '已归档', '待归', '停用', '已停用'}
 
 
 def fingerprint(text):
@@ -224,7 +228,11 @@ def validate_page(text, path, role=None):
     for key in ('aliases', 'topics'):
         if key in meta and (not isinstance(meta[key], list) or not all(isinstance(v, str) for v in meta[key])):
             raise ValueError(f'{path}: {key} must be a list of strings')
-    for key in ('updated', 'verified_at', 'valid_from', 'valid_until'):
+    if 'dynamic' in meta and type(meta['dynamic']) is not bool:
+        raise ValueError(f'{path}: dynamic must be true or false')
+    if 'review_after_days' in meta and (type(meta['review_after_days']) is not int or meta['review_after_days'] < 1):
+        raise ValueError(f'{path}: review_after_days must be a positive integer')
+    for key in ('updated', 'verified_at', 'valid_from', 'valid_until', 'review_on'):
         if key in meta:
             try:
                 datetime.fromisoformat(str(meta[key]).replace('Z', '+00:00'))
@@ -290,7 +298,7 @@ def resolve(index, reference):
 def temporal(meta, as_of):
     """Return a reason to withhold default current use; never infer truth from age."""
     moment = datetime.fromisoformat(str(as_of).replace('Z', '+00:00')).date()
-    if meta.get('status') in NOT_CURRENT:
+    if str(meta.get('status', '')).strip().casefold() in NOT_CURRENT:
         return 'lifecycle:' + meta['status']
     for field, direction in (('valid_from', 'before'), ('valid_until', 'after')):
         if meta.get(field):
@@ -300,39 +308,129 @@ def temporal(meta, as_of):
     return None
 
 
-def search(profile, query, scope=None, include_history=False, as_of=None):
-    index, info = refresh(profile)
-    # With no explicit date, use this executing environment's calendar and report it.
+def withheld_reason(profile, page, as_of):
+    return (temporal(page['meta'], as_of) or cold_reason(profile, page['path'], page['meta'])
+            or review_reason(page['meta'], as_of))
+
+
+def search(profile, query, scope=None, include_history=False, as_of=None, *, _index=None, automatic=False):
+    index, info = refresh(profile) if _index is None else _index
     as_of = as_of or date.today().isoformat()
+    day(as_of)
     exact = {p['path'] for p in resolve(index, query)}
     qterms, qnorm = terms(query), norm(query)
-    corpus_terms = {p['path']: terms(p['path'] + ' ' + p['title'] + ' ' + ' '.join(p['meta'].get('aliases', [])) + ' ' + p['body']) for p in index['pages']}
-    frequency = {t: sum(t in document for document in corpus_terms.values()) for t in qterms}
-    candidates = []
+    eligible, review = [], []
+    # Don't fall back to other projects if the requested project is due for review.
+    if automatic and not scope and not include_history:
+        match = 'project:' + query.strip().casefold()
+        scope = next((p['meta']['scope'] for p in index['pages']
+                      if str(p['meta'].get('scope')).casefold() == match), None)
     for page in index['pages']:
         meta = page['meta']
         if scope and meta.get('scope') != scope:
             continue
-        withheld = temporal(meta, as_of)
-        if withheld and not include_history:
+        navigation = meta.get('kind') in ('导航', 'navigation') or meta.get('type') in ('导航', 'navigation')
+        on_demand = meta.get('on_demand', meta.get('retrieval') == 'on_demand')
+        if automatic and not include_history and (navigation or on_demand):
             continue
-        title_text = ' '.join([page['path'], page['title'], *meta.get('aliases', [])])
-        title_terms = terms(title_text)
-        body_terms = terms(page['body'])
-        hits = sorted(qterms & (title_terms | body_terms))
+        reason = withheld_reason(profile, page, as_of)
+        if reason and not include_history:
+            if reason in {'unverified', 'review-due', 'future-verification', 'verification-due'}:
+                if (scope and query.casefold().strip() == str(scope).removeprefix('project:').casefold()) or page['path'] in exact or qterms & terms(page['title'] + ' ' + page['path'] + ' ' + page['body'] + ' ' + ' '.join(meta.get('aliases', []))):
+                    review.append({'path': page['path'], 'reason': reason})
+            continue
+        title = ' '.join([page['path'], page['title'], *meta.get('aliases', [])])
+        title_terms = terms(title)
+        hits = qterms & (title_terms | terms(page['body']))
+        eligible.append((page, reason, title, title_terms, navigation, on_demand, sorted(hits)))
+    freq = Counter(term for *_, hits in eligible for term in hits)
+    candidates = []
+    for page, reason, title, title_terms, navigation, on_demand, hits in eligible:
+        meta = page['meta']
         score = (10000 if page['path'] in exact else 0) + sum((8 if t in title_terms else 1) *
-                 (1 + math.log((1 + len(index['pages'])) / (1 + frequency.get(t, 0)))) for t in hits)
-        if qnorm and qnorm in norm(title_text):
+                 (1 + math.log((1 + len(eligible)) / (1 + freq[t]))) for t in hits)
+        if automatic and scope and norm(query) == norm(str(scope).removeprefix('project:')):
+            score += 5
+        if qnorm and qnorm in norm(title):
             score += 50
         if score:
-            candidates.append({k: page[k] for k in ('path', 'id', 'title', 'summary', 'sha256')} | {
+            parts, _ = excerpts(page['body'], qterms, terms, 400)
+            summary = parts[0]['text'] if parts else ''
+            candidates.append({k: page[k] for k in ('path', 'id', 'title', 'sha256')} | {
+                'summary': summary,
+                'navigation': navigation,
                 'scope': meta.get('scope'), 'status': meta.get('status'),
                 'kind': meta.get('kind'), 'score': score, 'matched': hits,
-                'on_demand': meta.get('on_demand', meta.get('retrieval') == 'on_demand'), 'withheld_reason': withheld,
+                'on_demand': on_demand, 'withheld_reason': reason,
                 'relations': [r for r in page['links'] if r['relation']]})
     candidates.sort(key=lambda p: (-p['score'], p['path']))
     return {'status': 'candidates', 'query': query, 'as_of': as_of, 'candidates': candidates,
-            'index_errors': info['errors'], 'complete': not info['errors']}
+            'review_required': review, 'index_errors': info['errors'], 'complete': not info['errors']}
+
+
+def context(profile, query, scope=None, as_of=None, limit=3, budget=1200):
+    if limit < 1 or budget < 1:
+        raise ValueError('limit and budget must be positive')
+    index, info = refresh(profile)
+    found = search(profile, query, scope, as_of=as_of, _index=(index, info), automatic=True)
+    pages = {p['path']: p for p in index['pages']}
+    matches = found['candidates']
+    notes = []
+    for pos, candidate in enumerate(matches):
+        if len(notes) == limit or budget <= 0:
+            break
+        page = pages[candidate['path']]
+        remaining = max(1, budget // min(limit - len(notes), len(matches) - pos))
+        parts, more = excerpts(page['body'], terms(query), terms, remaining)
+        if not parts:
+            continue
+        budget -= sum(len(p['text']) + len(p['heading']) for p in parts)
+        notes.append({'path': page['path'], 'id': page['id'], 'scope': page['meta'].get('scope'),
+                      'verified_at': page['meta'].get('verified_at'), 'excerpts': parts, 'more': more})
+    return {'status': 'context' if found['complete'] else 'incomplete-index',
+            'notes': notes, 'not_shown': len(found['candidates']) - len(notes),
+            'review_required': found['review_required'], 'index_errors': found['index_errors']}
+
+
+def review_pages(profile, pages, as_of, paths=None):
+    """Return actionable findings, without saving an audit log or changing Markdown."""
+    issues, groups = [], {}
+    for p in pages:
+        name, meta = p['path'], p['meta']
+        lifecycle = temporal(meta, as_of)
+        if cold_reason(profile, name, meta):
+            continue
+        if lifecycle:
+            if lifecycle == 'valid_until' and (paths is None or name in paths):
+                issues.append({'path': name, 'reason': 'expired'})
+            continue
+        key = body_key(p)
+        if key and live(meta):
+            groups.setdefault((str(meta.get('scope')), key), []).append(name)
+        if paths is not None and name not in paths:
+            continue
+        reason = review_reason(meta, as_of)
+        if reason:
+            issues.append({'path': name, 'reason': reason})
+        if live(meta) and (any(HISTORY.match(title) for _, _, title in heading_spans(p['body']))
+                           or sum(bool(LOG.match(s)) for s in content_lines(p['body'])) >= 3):
+            issues.append({'path': name, 'reason': 'possible-log'})
+    for names in groups.values():
+        if len(names) > 1 and (paths is None or paths.intersection(names)):
+            issues.append({'paths': names, 'reason': 'duplicate-body'})
+    return issues
+
+
+def review(profile, paths=None, as_of=None):
+    index, info = refresh(profile)
+    selected = set(paths) if paths else None
+    if selected and selected - {p['path'] for p in index['pages']}:
+        raise ValueError('Use exact indexed paths for --path')
+    when = as_of or date.today().isoformat()
+    day(when)
+    findings = review_pages(profile, index['pages'], when, selected)
+    return {'status': 'needs-review' if findings or info['errors'] else 'ok',
+            'findings': findings, 'index_errors': info['errors']}
 
 
 def read(profile, reference, section=None, as_of=None):
@@ -363,7 +461,7 @@ def read(profile, reference, section=None, as_of=None):
     moment = as_of or date.today().isoformat()
     return {'status': 'read', 'path': page['path'], 'id': page['id'], 'meta': page['meta'],
             'sha256': page['sha256'], 'body': body, 'as_of': moment,
-            'withheld_reason': temporal(page['meta'], moment), 'relations': outgoing, 'backlinks': backlinks}
+            'withheld_reason': withheld_reason(profile, page, moment), 'relations': outgoing, 'backlinks': backlinks}
 
 
 def check(profile):
@@ -450,6 +548,26 @@ def apply_plan(profile, plan, apply=False):
         batch_ids = [p['id'] for p in proposed['pages'] if p.get('id')]
         if len(batch_ids) != len(set(batch_ids)):
             raise ValueError('Batch contains duplicate stable IDs')
+        proposed_by_path = {p['path']: p for p in proposed['pages']}
+        today = date.today().isoformat()
+        # Apply the same safeguards in preview and write, including forward references.
+        for item in prepared:
+            page = proposed_by_path[item['path']]
+            meta = page['meta']
+            if (item['prior'] or not live(meta) or cold_reason(profile, item['path'], meta)
+                    or str(meta.get('status', '')).strip().casefold() in NOT_CURRENT):
+                continue
+            previous_body = parse_page(item['original'] or '')[1]
+            key = body_key(page)
+            if previous_body == page['body']:
+                continue
+            guard_update(previous_body, page)
+            if key and key != body_key({'body': previous_body}):
+                for other in proposed['pages']:
+                    if (other is not page and other['meta'].get('scope') == meta.get('scope')
+                            and not cold_reason(profile, other['path'], other['meta'])
+                            and not temporal(other['meta'], today) and key == body_key(other)):
+                        raise ValueError(f"{item['path']}: same body in this scope: {other['path']}")
         for item in prepared:
             for link in links(parse_page(item['after'])[1]):
                 matches = resolve(proposed, link['target']) if link['target'] else [next(p for p in proposed['pages'] if p['path'] == item['path'])]
@@ -493,6 +611,8 @@ def apply_plan(profile, plan, apply=False):
                   'deferred' if failed else 'saved' if any(p['status'] == 'saved' for p in pages) else 'no_change')
         result = {'operation_id': opid, 'plan_sha256': signature, 'status': status, 'pages': pages}
         if apply:
+            result['review'] = review_pages(profile, proposed['pages'], today,
+                                            {p['path'] for p in succeeded})
             save_json(receipt_path, result)
             try:
                 _, info = refresh(profile)
@@ -562,6 +682,15 @@ def main():
     q.add_argument('--scope')
     q.add_argument('--include-history', action='store_true')
     q.add_argument('--as-of')
+    q = sub.add_parser('context', help='Short current excerpts; use read for full conditions')
+    q.add_argument('query')
+    q.add_argument('--scope')
+    q.add_argument('--as-of')
+    q.add_argument('--limit', type=int, default=3)
+    q.add_argument('--budget', type=int, default=1200)
+    q = sub.add_parser('review', help='Report stale facts, duplicates and likely logs')
+    q.add_argument('--path', action='append')
+    q.add_argument('--as-of')
     q = sub.add_parser('read')
     q.add_argument('reference')
     q.add_argument('--section')
@@ -597,6 +726,10 @@ def main():
             profile = validate_profile(load_json(args.config))
             if args.command == 'search':
                 result = search(profile, args.query, args.scope, args.include_history, args.as_of)
+            elif args.command == 'context':
+                result = context(profile, args.query, args.scope, args.as_of, args.limit, args.budget)
+            elif args.command == 'review':
+                result = review(profile, args.path, args.as_of)
             elif args.command == 'read':
                 result = read(profile, args.reference, args.section, args.as_of)
             elif args.command == 'refresh':
@@ -611,7 +744,7 @@ def main():
                               'candidates': len(result.get('candidates', [])), 'errors': len(result.get('errors', result.get('index_errors', [])))}, ensure_ascii=False))
         else:
             print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
-        return 1 if result.get('status') in {'conflict', 'deferred', 'partial', 'needs-review', 'missing', 'ambiguous'} else 0
+        return 1 if result.get('status') in {'conflict', 'deferred', 'partial', 'needs-review', 'missing', 'ambiguous', 'incomplete-index', 'missing-section'} else 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(json.dumps({'status': 'error', 'reason': str(exc)}, ensure_ascii=False))
         return 1

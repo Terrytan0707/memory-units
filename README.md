@@ -12,7 +12,7 @@ A portable agent skill for local Markdown memory. Search by scope, follow links,
 
 ## 安装 Skill
 
-从仓库中复制整个 [skills/memory-units](skills/memory-units) 到宿主的技能目录，例如 `~/.codex/skills/memory-units`。也可以直接让有文件工具的 AI 读取 [SKILL.md](skills/memory-units/SKILL.md)。
+[下载最新 Skill 安装包](https://github.com/Terrytan0707/memory-units/releases/latest)，解压后将 `memory-units` 文件夹放入技能目录。也可以从仓库中复制整个 [skills/memory-units](skills/memory-units) 到宿主的技能目录，例如 `~/.codex/skills/memory-units`。也可以直接让有文件工具的 AI 读取 [SKILL.md](skills/memory-units/SKILL.md)。
 
 > 使用 $memory-units 接入我的 Markdown 知识库。先确认已有入口，预览配置，用隔离样例验证检索和写回。未经允许不要把内容发给外部服务。
 
@@ -45,4 +45,4 @@ python -B -m unittest discover -s tests -v
 
 ## 许可
 
-[MIT](LICENSE)。Jev 客户端改编自 Jevify，保留[原作者许可](skills/memory-units/LICENSE-JEVIFY.txt)。
+[MIT](LICENSE)。`skills/memory-units/scripts/jev_client.py` 改编自 Alex Volkov 的 Jevify，保留[原作者许可](skills/memory-units/LICENSE-JEVIFY.txt)。

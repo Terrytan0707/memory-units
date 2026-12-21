@@ -27,6 +27,24 @@ With the [sample note](skills/memory-units/assets/example/atlas.md), the agent c
 
 ## Install and connect
 
+### Ask an AI agent to install it
+
+Paste this into an assistant with local file and terminal access. It will test the installation on sample notes first.
+
+```text
+Please install Memory Units. Identify this assistant's skills directory and download the
+stable memory-units-v*.zip from https://github.com/Terrytan0707/memory-units/releases/latest.
+Inspect the archive, SKILL.md and references/setup.md. Preserve existing settings and local
+edits. Use Python 3.11+ and a dedicated virtual environment to install the dependencies in
+requirements.txt. Place the entire memory-units folder in the skills directory.
+Use a temporary profile for assets/example with atlas.md as the entry. Run check and
+context Atlas. Report the version, install path, how to load the skill and the test results.
+Then ask for my notes folder and entry page. Leave real notes untouched, keep data local
+and do not schedule background tasks.
+```
+
+### Install manually
+
 1. Download `memory-units-v0.3.0.zip` from the release above. Extract the entire `memory-units` folder into your agent’s skills directory, such as `~/.codex/skills/memory-units`. You can also copy [skills/memory-units](skills/memory-units) from the repository.
 2. In a new chat, give the agent the path to your notes and the entry page. Replace the example names with yours.
 

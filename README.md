@@ -27,6 +27,22 @@
 
 ## 安装与接入
 
+### 让 AI 帮你安装
+
+把下面这段发给能操作本机文件和终端的 AI 助手。它会先用示例笔记验证安装。
+
+```text
+请帮我安装 Memory Units（记忆元）。先识别当前助手的技能目录，从
+https://github.com/Terrytan0707/memory-units/releases/latest 下载正式版 memory-units-v*.zip。
+检查压缩包、SKILL.md 和 references/setup.md，保留已有配置和本地改动。用 Python 3.11+
+和独立虚拟环境安装 requirements.txt 中的依赖，把完整的 memory-units 文件夹放进技能目录。
+用临时配置接入 assets/example，入口为 atlas.md，运行 check 和 context Atlas。
+验证后告诉我版本、安装位置、如何加载和测试结果，再问我笔记目录和首页。
+不要改动真实笔记、上传资料或添加定时任务。
+```
+
+### 手动安装
+
 1. 下载上方发布页中的 `memory-units-v0.3.0.zip`。将整个 `memory-units` 文件夹解压到宿主技能目录，例如 `~/.codex/skills/memory-units`。也可复制仓库中的 [skills/memory-units](skills/memory-units)。
 2. 在新对话里告诉助手笔记位置和入口。换成你的实际路径。
 

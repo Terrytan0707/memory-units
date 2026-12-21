@@ -1,6 +1,6 @@
 # Memory Units
 
-[简体中文](README.md) · **English** · [Download v0.3.0](https://github.com/Terrytan0707/memory-units/releases/tag/v0.3.0)
+[简体中文](README.md) · **English** · [Download v0.3.1](https://github.com/Terrytan0707/memory-units/releases/tag/v0.3.1)
 
 **Start a new chat without explaining the project all over again.** Memory Units lets an AI agent find, check, and update the Markdown notes you keep between sessions.
 
@@ -9,13 +9,14 @@
 Paste this into an assistant that can use your local files and terminal. It handles the download and installation for you.
 
 ```text
-Please install the latest stable Memory Units skill for me from
+Install or upgrade Memory Units from the latest stable release at
 https://github.com/Terrytan0707/memory-units/releases/latest
-Follow the included setup guide to find the skills directory, install
-dependencies and test the sample notes with a temporary profile.
-Preserve existing settings and edits. Leave real notes untouched,
-keep data local and skip scheduled tasks. Report the version, location
-and how to use it. Then ask which notes folder and entry page to connect.
+Follow SKILL.md and references/setup.md to locate the skills directory and
+install dependencies. Preserve existing settings and local edits.
+Use a temporary profile with assets/example and entry atlas.md. Run check,
+context Atlas and maintain. Use sample notes only, keep data local and
+skip scheduled tasks. Report the version, location, activation steps and
+test results. Then ask which notes folder and entry page to connect.
 ```
 
 ## Pick up a project
@@ -36,6 +37,16 @@ With the [sample note](skills/memory-units/assets/example/atlas.md), the agent c
 | Each session adds another summary | “Export passed. Update the original note and keep the source-image rule.” | Preview changes, catch repeated bodies within a scope and common log entries, check for intervening edits, then read back the saved file. |
 | Ranking a large collection gets expensive | “Narrow the results locally before semantic ranking.” | Optional Jev ranking can reuse prior judgments under matching conditions and send only candidates that need evaluation. |
 
+## Ask your agent to review existing notes
+
+> Use $memory-units to find stale facts, duplicates and ambiguous legacy scopes. Show suggestions first. Leave files in place. Next time, focus on changes and open issues.
+
+- **Keep rules in context.** An Atlas constraint applies to Atlas. Review suggestions for old `general` labels by topic, project or device. Leave ambiguous labels unchanged.
+- **Spend less time rechecking notes.** After the first review, save a local checkpoint. Future runs still check fingerprints and links, focusing detailed review on changes, due dates and unresolved issues. Verify sources before replacing outdated conclusions in place.
+- **Recover old drafts.** With your authorization, the agent can move a qualifying duplicate or explicitly superseded note into `local_state/pending-delete/` on this device. The original relative path is preserved. Check external references and open editors first. A changed preview or detected inbound link blocks the move.
+
+From the installed skill folder, use `python scripts/memory.py --config PROFILE maintain` for a review and `scopes` for suggestions. Use `quarantine OLD.md --keep CURRENT.md` to preview a move. To restore, copy the file from the reported batch directory to its original path only if vacant, then run `check`. [Maintenance reference](skills/memory-units/references/maintenance.md)
+
 ## What you need
 
 - An agent that supports skills or can work with files and run commands. You can also use the CLI directly.
@@ -43,7 +54,7 @@ With the [sample note](skills/memory-units/assets/example/atlas.md), the agent c
 
 ## Install manually
 
-1. Download `memory-units-v0.3.0.zip` from the release above. Extract the entire `memory-units` folder into your agent’s skills directory, such as `~/.codex/skills/memory-units`. You can also copy [skills/memory-units](skills/memory-units) from the repository.
+1. Download `memory-units-v0.3.1.zip` from the release above. Extract the entire `memory-units` folder into your agent’s skills directory, such as `~/.codex/skills/memory-units`. You can also copy [skills/memory-units](skills/memory-units) from the repository.
 2. In a new chat, give the agent the path to your notes and the entry page. Replace the example names with yours.
 
 > Use $memory-units to connect my “Notes” folder with “Home.md” as the entry page. Check Python and dependencies, preview the configuration, and test the sample. Preserve my layout and keep all data local.
@@ -60,10 +71,10 @@ python skills/memory-units/scripts/memory.py --config .demo/atlas.json init --va
 python skills/memory-units/scripts/memory.py --config .demo/atlas.json init --vault skills/memory-units/assets/example --entry atlas.md --apply
 python skills/memory-units/scripts/memory.py --config .demo/atlas.json context Atlas
 python skills/memory-units/scripts/memory.py --config .demo/atlas.json search Atlas --include-history
-python skills/memory-units/scripts/memory.py --config .demo/atlas.json review
+python skills/memory-units/scripts/memory.py --config .demo/atlas.json maintain
 ```
 
-Expect `context` to cite only the current page, `search --include-history` to find both versions, and `review` to return `ok`. Run `check` separately for duplicate IDs, Wiki links, and headings. Create a separate profile for your own notes.
+Expect `context` to cite only the current page, `search --include-history` to find both versions, and `maintain` to return `ok`. Run `check` separately for duplicate IDs, Wiki links, and headings. Create a separate profile for your own notes.
 
 ## Limits and privacy
 

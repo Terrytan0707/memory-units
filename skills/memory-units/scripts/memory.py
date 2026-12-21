@@ -20,7 +20,7 @@ from collections import Counter
 from unit_policy import (HISTORY, LOG, body_key, cold_reason, content_lines, day,
                          excerpts, guard_update, live, review_reason)
 
-VERSION = '0.3.0'
+VERSION = '0.3.1'
 INDEX_VERSION = 3
 HISTORICAL = {'历史', '失效', '已替代', 'retired', 'superseded', 'historical'}
 NOT_CURRENT = HISTORICAL | {'候选', '待核', 'candidate', 'pending-review', 'archived', 'archive', '归档', '已归档', '待归', '停用', '已停用'}
@@ -465,7 +465,10 @@ def read(profile, reference, section=None, as_of=None):
 
 
 def check(profile):
-    index, info = refresh(profile)
+    return check_index(*refresh(profile))
+
+
+def check_index(index, info):
     errors, warnings, ids = list(info['errors']), [], {}
     for page in index['pages']:
         if page['id']:
@@ -518,6 +521,9 @@ def apply_plan(profile, plan, apply=False):
         prior_pages = {p['path']: p for p in (previous or {}).get('pages', []) if p.get('status') in {'saved', 'no_change'}}
         for operation in operations:
             path = target(profile, operation['path'])
+            if operation.get('scope_only'):
+                from maintenance import regular
+                regular(profile, operation['path'])
             relative = path.relative_to(Path(profile['vault']).resolve()).as_posix()
             if relative in paths:
                 raise ValueError('Combine changes to the same path in one operation')
@@ -532,6 +538,11 @@ def apply_plan(profile, plan, apply=False):
                 raise ValueError('Plan ID must match resulting page ID, including null for routing/source pages')
             original = path.read_text(encoding='utf-8-sig') if path.is_file() else None
             original_meta = parse_page(original)[0] if original is not None else {}
+            if operation.get('scope_only') and original is not None and fingerprint(original) == operation['before_sha256']:
+                if (original_meta.get('scope') != 'general' or
+                        not re.fullmatch(r'(?:device|object|project):[^\r\n]+', meta.get('scope', '')) or
+                        parse_page(after) != ({**original_meta, 'scope': meta['scope']}, parse_page(original)[1])):
+                    raise ValueError('Scope migration must preserve all other fields and content')
             if original_meta.get('id') and original_meta['id'] != meta.get('id'):
                 raise ValueError('Existing stable ID must be preserved')
             collisions = [p['path'] for p in index['pages'] if meta.get('id') and p['id'] == meta['id'] and p['path'] != relative]
@@ -594,7 +605,16 @@ def apply_plan(profile, plan, apply=False):
                     pages.append({'path': item['path'], 'status': 'conflict', 'reason': 'changed_during_apply'})
                     continue
                 if now != item['after']:
-                    atomic_text(item['target'], item['after'])
+                    output = item['after']
+                    if now is not None:
+                        raw = item['target'].read_bytes()
+                        if raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n') != now:
+                            raise ValueError('Changed during save')
+                        if b'\r\n' in raw and b'\n' not in raw.replace(b'\r\n', b''):
+                            output = output.replace('\r\n', '\n').replace('\n', '\r\n')
+                        if raw.startswith(b'\xef\xbb\xbf'):
+                            output = '\ufeff' + output
+                    atomic_text(item['target'], output)
                 actual = item['target'].read_text(encoding='utf-8-sig')
                 if actual != item['after']:
                     raise ValueError('readback_mismatch')
@@ -697,6 +717,15 @@ def main():
     q.add_argument('--as-of')
     sub.add_parser('refresh')
     sub.add_parser('check')
+    p = sub.add_parser('scopes', help='Suggest legacy scopes or generate a normal apply plan')
+    p.add_argument('--decisions', type=Path)
+    p = sub.add_parser('maintain', help='Check changed and due notes; retain unresolved findings')
+    p.add_argument('--full', action='store_true')
+    p.add_argument('--accept', metavar='TOKEN')
+    p = sub.add_parser('quarantine', help='Preview one reversible move to private pending-delete')
+    p.add_argument('path')
+    p.add_argument('--keep', required=True)
+    p.add_argument('--confirm', metavar='TOKEN')
     p = sub.add_parser('apply')
     p.add_argument('plan', type=Path)
     p.add_argument('--apply', action='store_true')
@@ -728,6 +757,18 @@ def main():
                 result = search(profile, args.query, args.scope, args.include_history, args.as_of)
             elif args.command == 'context':
                 result = context(profile, args.query, args.scope, args.as_of, args.limit, args.budget)
+            elif args.command == 'scopes':
+                from maintenance import scopes
+                choices = load_json(args.decisions)['decisions'] if args.decisions else None
+                if args.decisions and not isinstance(choices, dict):
+                    raise ValueError('Expected a decisions mapping')
+                result = scopes(profile, choices)
+            elif args.command == 'maintain':
+                from maintenance import maintain
+                result = maintain(profile, args.full, args.accept)
+            elif args.command == 'quarantine':
+                from maintenance import quarantine
+                result = quarantine(profile, args.path, args.keep, args.confirm)
             elif args.command == 'review':
                 result = review(profile, args.path, args.as_of)
             elif args.command == 'read':

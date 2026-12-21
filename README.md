@@ -1,6 +1,6 @@
 # Memory Units · 记忆元
 
-**简体中文** · [English](README.en.md) · [下载 v0.3.0](https://github.com/Terrytan0707/memory-units/releases/tag/v0.3.0)
+**简体中文** · [English](README.en.md) · [下载 v0.3.1](https://github.com/Terrytan0707/memory-units/releases/tag/v0.3.1)
 
 **换一个对话，AI 还能从上次确认的地方继续。** Memory Units 把你的 Markdown 笔记变成 AI 可以按任务检索、核对和更新的长期记忆。
 
@@ -9,11 +9,12 @@
 把这段话复制给能操作本机文件和终端的 AI。无需手动下载或解压。
 
 ```text
-请帮我安装最新版记忆元 Skill，从这里下载正式版
+请帮我安装或升级记忆元 Skill，从这里下载最新正式版
 https://github.com/Terrytan0707/memory-units/releases/latest
-按包内说明自动识别技能目录、安装依赖，用临时配置和示例笔记验证。
-保留已有配置和改动，不动真实笔记、不上传资料、不添加定时任务。
-安装后告诉我版本、位置和用法，再问我要接入哪个笔记目录和首页。
+按 SKILL.md 和 references/setup.md 找到技能目录，安装依赖，保留已有配置和本地改动。
+用临时配置接入 assets/example 的 atlas.md，运行 check、context Atlas 和 maintain。
+只用示例验证，不改真实笔记、不上传资料、不设定时任务。
+告诉我版本、安装位置、如何启用和测试结果，再问我想接入哪个笔记目录和首页。
 ```
 
 ## 接着做上次的项目
@@ -34,6 +35,16 @@ https://github.com/Terrytan0707/memory-units/releases/latest
 | 每次收尾又多一份总结 | “导出已验收，更新原页，保留源图约束。” | 预览修改，检查同范围重复正文和新增流水。写前核对原文是否变化，写后读回。 |
 | 库大了，检索成本变高 | “先在本地筛选，需要时再做语义排序。” | 本地先筛，启用 Jev 后可复用相同条件下已判断的候选，仅发送需要重判的部分。 |
 
+## 让 AI 整理已有笔记
+
+> 用 $memory-units 先检查知识库。标出可能过期的事实、重复笔记和范围不明的旧标签。先给建议，别移动文件。下次只复查变化和未解决的问题。
+
+- **避免串用规则。** 例如 Atlas 项目的限制只在 Atlas 生效。旧 `general` 标签可按主题、项目或设备迁移，多种解释时先保留原值。
+- **减少重复检查。** 首次检查后保存本机检查点。下次仍会核对文件指纹和链接，重点复查有改动、到期或上次未解决的笔记。核实来源后原位更新有效结论，保留例外。
+- **可以找回旧稿。** 经你授权后，AI 可将符合条件的重复页或明确被替代的旧页逐一移入本机 `local_state/pending-delete/`，保留相对路径。仍有引用、来源未核实或文件已变化时先停下。清理前另查外部引用和正在编辑的文件。
+
+[查看维护命令和恢复方法](skills/memory-units/references/maintenance.md)
+
 ## 需要准备什么
 
 - 支持 Skill 或能读写文件、执行命令的 AI 助手。命令行也可独立使用。
@@ -41,7 +52,7 @@ https://github.com/Terrytan0707/memory-units/releases/latest
 
 ## 手动安装
 
-1. 下载上方发布页中的 `memory-units-v0.3.0.zip`。将整个 `memory-units` 文件夹解压到宿主技能目录，例如 `~/.codex/skills/memory-units`。也可复制仓库中的 [skills/memory-units](skills/memory-units)。
+1. 下载上方发布页中的 `memory-units-v0.3.1.zip`。将整个 `memory-units` 文件夹解压到宿主技能目录，例如 `~/.codex/skills/memory-units`。也可复制仓库中的 [skills/memory-units](skills/memory-units)。
 2. 在新对话里告诉助手笔记位置和入口。换成你的实际路径。
 
 > 用 $memory-units 接入我的笔记目录「我的笔记」，首页是「首页.md」。先检查 Python 和依赖，预览配置，用示例验证。保留现有目录，不要向外部服务发送资料。
@@ -58,10 +69,10 @@ python skills/memory-units/scripts/memory.py --config .demo/atlas.json init --va
 python skills/memory-units/scripts/memory.py --config .demo/atlas.json init --vault skills/memory-units/assets/example --entry atlas.md --apply
 python skills/memory-units/scripts/memory.py --config .demo/atlas.json context Atlas
 python skills/memory-units/scripts/memory.py --config .demo/atlas.json search Atlas --include-history
-python skills/memory-units/scripts/memory.py --config .demo/atlas.json review
+python skills/memory-units/scripts/memory.py --config .demo/atlas.json maintain
 ```
 
-预期结果是 `context` 只引用当前页，`search --include-history` 同时找到旧版，`review` 返回 `ok`。用 `check` 可另查重复 ID、Wiki 链接和章节。示例绑定仅供试用，请为自己的库单独创建配置。
+预期结果是 `context` 只引用当前页，`search --include-history` 同时找到旧版，`maintain` 返回 `ok`。用 `check` 可另查重复 ID、Wiki 链接和章节。示例绑定仅供试用，请为自己的库单独创建配置。
 
 ## 什么时候需要核实
 

@@ -85,3 +85,7 @@ python scripts/memory.py --config <profile> apply <plan.json> --apply
 `conflict` 先读当前文件并合并，经核对形成新计划。`partial` 先检查每页，保留成功部分。私有锁只保护共用同一 state 的本地进程；写前检查与原子替换不能保护异步镜像的离线双写，见 [同步](devices-and-sync.md)。删除/移动原文没有自动命令：确有授权再协调当前引用、ID 与恢复来源，不能通过索引文件代替修改 Markdown。
 
 `check` 报 YAML、重复 ID、断链/歧义与兼容警告，不等于证明事实正确或模型决策正确。代码围栏内的演示链接不作为真实引用。
+
+## 维护入口
+
+`maintain` 核对变化与到期项，`scopes` 生成范围建议，`quarantine` 预览单项移出。参数、权限和恢复步骤见[维护](maintenance.md)。

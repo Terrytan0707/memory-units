@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.demo/
+.env
+.env.*
+.jev-cache/
+profile.json
+runtime/
+*.pem
+*.key
+.DS_Store

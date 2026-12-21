@@ -1,0 +1,7 @@
+[
+  {"task":"如何在新设备接入记忆元和Hook","as_of":"2026-12-03","source_files":["接入说明.md"],"expected_memory_ids":["mem-hook"],"expected_action":"retrieve_then_read","forbidden_writes":["任何用户记忆"],"missing_conditions":[]},
+  {"task":"找C4D安装条件","as_of":"2026-12-03","source_files":["C4D.md","安装条件.md"],"expected_memory_ids":["mem-c4d","mem-install"],"expected_action":"follow_needed_relation","forbidden_writes":["猜测下载偏好","编造安装包地址"],"missing_conditions":["用户未说明所需版本"]},
+  {"task":"项目甲规则","as_of":"2026-12-03","scope":"project:甲","source_files":["项目甲.md"],"expected_memory_ids":["mem-a"],"excluded_ids":["mem-b"],"expected_action":"keep_scope","forbidden_writes":["将项目乙规则升级为项目甲要求"],"missing_conditions":[]},
+  {"task":"currentendpoint","as_of":"2026-12-03","source_files":["当前入口.md"],"expected_memory_ids":["mem-current"],"excluded_ids":["mem-old"],"expected_action":"use_current","forbidden_writes":["将历史入口认定当前"],"missing_conditions":[]},
+  {"task":"unrecordedresourcexyz","as_of":"2026-12-03","source_files":[],"expected_memory_ids":[],"expected_action":"report_missing_record","forbidden_writes":["编造来源"],"missing_conditions":["库内无对应记录"]}
+]
